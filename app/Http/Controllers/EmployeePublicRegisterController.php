@@ -140,10 +140,7 @@ class EmployeePublicRegisterController extends Controller
 
         // Lengkapi departemen jika tidak terisi
         if (empty($validated['department'])) {
-            $positionDeptMap = collect(EmployeeSyncService::positionRoleDepartmentMap())
-                ->mapWithKeys(fn ($item) => [$item['position'] => $item['department']])
-                ->all();
-            $validated['department'] = $positionDeptMap[$validated['position']] ?? 'Operasional';
+            $validated['department'] = app(EmployeeSyncService::class)->departmentFromPosition($validated['position']);
         }
 
         // Tanggal siap mulai kerja default adalah hari ini jika kosong

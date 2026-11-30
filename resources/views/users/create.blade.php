@@ -107,11 +107,17 @@
                             <!-- Jabatan Tambahan (Opsional) -->
                             <div class="col-12 col-md-6">
                                 <label for="job_title" class="form-label small fw-semibold text-body-secondary">
-                                    {{ __('Keterangan Jabatan') }} <span class="text-muted fw-normal">({{ __('Opsional') }})</span>
+                                    {{ __('Jabatan Pekerjaan') }} <span class="text-muted fw-normal">({{ __('Opsional') }})</span>
                                 </label>
                                 <input type="text" name="job_title" id="job_title" value="{{ old('job_title') }}" 
                                        class="form-control form-control-sm @error('job_title') is-invalid @enderror" 
-                                       placeholder="{{ __('Otomatis mengikuti peran jika dikosongkan') }}">
+                                       placeholder="{{ __('Contoh: Staff HRD, Kasir Utama, Staff Operasional') }}"
+                                       list="jobTitleSuggestions" autocomplete="off">
+                                <datalist id="jobTitleSuggestions">
+                                    @foreach(\App\Services\EmployeeSyncService::allPositions() as $posItem)
+                                        <option value="{{ $posItem }}"></option>
+                                    @endforeach
+                                </datalist>
                                 @error('job_title') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
 

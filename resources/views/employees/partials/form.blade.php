@@ -89,7 +89,12 @@
                 @endphp
                 <div class="row g-3">
                     <div class="col-12 col-md-6 col-lg-3">
-                        <label for="position" class="form-label small fw-semibold text-body-secondary">{{ __('Jabatan Pekerjaan') }} <span class="text-danger">*</span></label>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="position" class="form-label small fw-semibold text-body-secondary mb-0">{{ __('Jabatan Pekerjaan') }} <span class="text-danger">*</span></label>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none x-small text-primary fw-semibold" id="btnToggleCustomPos">
+                                <i class="fa-solid fa-plus-circle me-1"></i>{{ __('Jabatan Baru') }}
+                            </button>
+                        </div>
                         <select name="position" id="position" class="form-select form-select-sm @error('position') is-invalid @enderror" required>
                             @php
                                 $pos = old('position', $employee->position ?? '');
@@ -106,13 +111,29 @@
                             @if($pos && !in_array($pos, $positionOptions))
                                 <option value="{{ $pos }}" selected>{{ $pos }}</option>
                             @endif
+                            <option value="__custom__" {{ old('position') === '__custom__' || old('custom_position') ? 'selected' : '' }}>{{ __('+ Ketik Jabatan Baru Lainnya...') }}</option>
                         </select>
+                        <div id="customPositionWrapper" class="mt-2 {{ old('position') === '__custom__' || old('custom_position') ? '' : 'd-none' }}">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light text-primary"><i class="fa-solid fa-pen-to-square"></i></span>
+                                <input type="text" name="custom_position" id="custom_position" class="form-control" placeholder="{{ __('Ketik nama jabatan baru...') }}" value="{{ old('custom_position') }}">
+                                <button class="btn btn-outline-secondary" type="button" id="btnCancelCustomPos" title="{{ __('Batal ketik baru') }}">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            <div class="form-text x-small text-muted">{{ __('Jabatan baru otomatis tersimpan untuk pilihan karyawan selanjutnya.') }}</div>
+                        </div>
                         <div class="form-text small">{{ __('Departemen dan Peran Sistem otomatis menyesuaikan.') }}</div>
                         @error('position') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
 
                     <div class="col-12 col-md-6 col-lg-3">
-                        <label for="department" class="form-label small fw-semibold text-body-secondary">{{ __('Departemen / Divisi') }}</label>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="department" class="form-label small fw-semibold text-body-secondary mb-0">{{ __('Departemen / Divisi') }}</label>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none x-small text-primary fw-semibold" id="btnToggleCustomDept">
+                                <i class="fa-solid fa-plus-circle me-1"></i>{{ __('Divisi Baru') }}
+                            </button>
+                        </div>
                         <select name="department" id="department" class="form-select form-select-sm @error('department') is-invalid @enderror">
                             @php $dep = old('department', $employee->department ?? ''); @endphp
                             <option value="">{{ __('-- Pilih Departemen --') }}</option>
@@ -122,7 +143,17 @@
                             @if($dep && !in_array($dep, $deptOptions))
                                 <option value="{{ $dep }}" selected>{{ $dep }}</option>
                             @endif
+                            <option value="__custom__" {{ old('department') === '__custom__' || old('custom_department') ? 'selected' : '' }}>{{ __('+ Ketik Departemen Baru...') }}</option>
                         </select>
+                        <div id="customDeptWrapper" class="mt-2 {{ old('department') === '__custom__' || old('custom_department') ? '' : 'd-none' }}">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light text-primary"><i class="fa-solid fa-pen-to-square"></i></span>
+                                <input type="text" name="custom_department" id="custom_department" class="form-control" placeholder="{{ __('Ketik nama divisi baru...') }}" value="{{ old('custom_department') }}">
+                                <button class="btn btn-outline-secondary" type="button" id="btnCancelCustomDept" title="{{ __('Batal ketik baru') }}">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
                         <div class="form-text small">{{ __('Sinkron otomatis sesuai jabatan.') }}</div>
                         @error('department') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
@@ -526,7 +557,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function setDepartmentByPosition(position) {
         if (!depSelect || !position) return;
-        const dept = POS_TO_DEPT[position] || 'Operasional';
+        const posLower = position.toLowerCase();
+        let dept = POS_TO_DEPT[position];
+        if (!dept) {
+            if (posLower.includes('hrd') || posLower.includes('personalia')) {
+                dept = 'HRD';
+            } else if (posLower.includes('manager') || posLower.includes('direktur')) {
+                dept = 'Manajemen';
+            } else {
+                dept = 'Operasional';
+            }
+        }
         if (!setSelectValue(depSelect, dept)) {
             const opt = new Option(dept, dept, true, true);
             depSelect.add(opt);
@@ -535,7 +576,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function setRoleByPosition(position) {
         if (!roleSelect || !position) return;
-        const targetRole = (POS_TO_ROLE[position] || '').toLowerCase();
+        const posLower = position.toLowerCase();
+        let targetRole = (POS_TO_ROLE[position] || '').toLowerCase();
+        if (!targetRole) {
+            if (posLower.includes('hrd manager') || posLower.includes('direktur') || posLower.includes('manager')) {
+                targetRole = 'manager';
+            } else if (posLower.includes('hrd') || posLower.includes('personalia') || posLower.includes('supervisor')) {
+                targetRole = 'supervisor';
+            }
+        }
         if (!targetRole) return;
         for (let i = 0; i < roleSelect.options.length; i++) {
             const optRole = (roleSelect.options[i].getAttribute('data-name') || '').toLowerCase();
@@ -597,10 +646,81 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    const customPosWrapper = document.getElementById('customPositionWrapper');
+    const customPosInput = document.getElementById('custom_position');
+    const btnToggleCustomPos = document.getElementById('btnToggleCustomPos');
+    const btnCancelCustomPos = document.getElementById('btnCancelCustomPos');
+
+    const customDeptWrapper = document.getElementById('customDeptWrapper');
+    const customDeptInput = document.getElementById('custom_department');
+    const btnToggleCustomDept = document.getElementById('btnToggleCustomDept');
+    const btnCancelCustomDept = document.getElementById('btnCancelCustomDept');
+
+    if (btnToggleCustomPos && posSelect && customPosWrapper && customPosInput) {
+        btnToggleCustomPos.addEventListener('click', function() {
+            posSelect.value = '__custom__';
+            customPosWrapper.classList.remove('d-none');
+            customPosInput.focus();
+        });
+    }
+
+    if (btnCancelCustomPos && posSelect && customPosWrapper && customPosInput) {
+        btnCancelCustomPos.addEventListener('click', function() {
+            customPosWrapper.classList.add('d-none');
+            customPosInput.value = '';
+            posSelect.value = '';
+        });
+    }
+
+    if (btnToggleCustomDept && depSelect && customDeptWrapper && customDeptInput) {
+        btnToggleCustomDept.addEventListener('click', function() {
+            depSelect.value = '__custom__';
+            customDeptWrapper.classList.remove('d-none');
+            customDeptInput.focus();
+        });
+    }
+
+    if (btnCancelCustomDept && depSelect && customDeptWrapper && customDeptInput) {
+        btnCancelCustomDept.addEventListener('click', function() {
+            customDeptWrapper.classList.add('d-none');
+            customDeptInput.value = '';
+            depSelect.value = '';
+        });
+    }
+
     if (posSelect) {
         posSelect.addEventListener('change', function() {
-            setDepartmentByPosition(this.value);
-            setRoleByPosition(this.value);
+            if (this.value === '__custom__') {
+                if (customPosWrapper) customPosWrapper.classList.remove('d-none');
+                if (customPosInput) customPosInput.focus();
+            } else {
+                if (customPosWrapper) customPosWrapper.classList.add('d-none');
+                if (customPosInput) customPosInput.value = '';
+                setDepartmentByPosition(this.value);
+                setRoleByPosition(this.value);
+            }
+        });
+    }
+
+    if (customPosInput) {
+        customPosInput.addEventListener('input', function() {
+            const val = this.value.trim();
+            if (val) {
+                setDepartmentByPosition(val);
+                setRoleByPosition(val);
+            }
+        });
+    }
+
+    if (depSelect) {
+        depSelect.addEventListener('change', function() {
+            if (this.value === '__custom__') {
+                if (customDeptWrapper) customDeptWrapper.classList.remove('d-none');
+                if (customDeptInput) customDeptInput.focus();
+            } else {
+                if (customDeptWrapper) customDeptWrapper.classList.add('d-none');
+                if (customDeptInput) customDeptInput.value = '';
+            }
         });
     }
 

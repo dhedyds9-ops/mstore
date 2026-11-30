@@ -47,7 +47,12 @@
                             </div>
                             <div class="col-12 col-md-6">
                                 <label for="job_title" class="form-label small fw-semibold text-body-secondary">{{ __('Jabatan Pekerjaan') }}</label>
-                                <input type="text" name="job_title" id="job_title" value="{{ old('job_title', $user->job_title) }}" class="form-control form-control-sm @error('job_title') is-invalid @enderror" maxlength="255" placeholder="{{ __('Contoh: Kasir Utama, Staff Operasional') }}">
+                                <input type="text" name="job_title" id="job_title" value="{{ old('job_title', $user->job_title) }}" class="form-control form-control-sm @error('job_title') is-invalid @enderror" maxlength="255" placeholder="{{ __('Contoh: Staff HRD, Kasir Utama, Staff Operasional') }}" list="jobTitleSuggestions" autocomplete="off">
+                                <datalist id="jobTitleSuggestions">
+                                    @foreach(\App\Services\EmployeeSyncService::allPositions() as $posItem)
+                                        <option value="{{ $posItem }}"></option>
+                                    @endforeach
+                                </datalist>
                                 <div class="form-text small">{{ __('Jabatan struktural atau fungsional operasional.') }}</div>
                                 @error('job_title') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>

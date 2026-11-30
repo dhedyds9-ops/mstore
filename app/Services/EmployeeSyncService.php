@@ -25,6 +25,16 @@ class EmployeeSyncService
             ['group' => 'MStore GTWash', 'role' => 'warehouse-staff',  'position' => 'Staff Gudang',      'department' => 'Operasional',  'role_label' => 'Staff Gudang'],
             ['group' => 'MStore GTWash', 'role' => 'finance',          'position' => 'Admin & Keuangan',  'department' => 'Administrasi', 'role_label' => 'Finance / Admin Keuangan'],
 
+            // Kantor & Manajemen (HRD & Manajerial)
+            ['group' => 'Kantor & Manajemen', 'role' => 'supervisor',     'position' => 'Staff HRD',                 'department' => 'HRD',               'role_label' => 'Staff HRD / Personalia'],
+            ['group' => 'Kantor & Manajemen', 'role' => 'manager',        'position' => 'HRD Manager',               'department' => 'HRD',               'role_label' => 'HRD Manager'],
+            ['group' => 'Kantor & Manajemen', 'role' => 'supervisor',     'position' => 'HRD',                       'department' => 'HRD',               'role_label' => 'Staff HRD'],
+            ['group' => 'Kantor & Manajemen', 'role' => 'supervisor',     'position' => 'Staff Personalia',          'department' => 'HRD',               'role_label' => 'Staff HRD / Personalia'],
+            ['group' => 'Kantor & Manajemen', 'role' => 'supervisor',     'position' => 'Supervisor Operasional',    'department' => 'Operasional',       'role_label' => 'Supervisor Operasional'],
+            ['group' => 'Kantor & Manajemen', 'role' => 'manager',        'position' => 'Manager Operasional',       'department' => 'Manajemen',         'role_label' => 'Manager'],
+            ['group' => 'Kantor & Manajemen', 'role' => 'manager',        'position' => 'Manager',                   'department' => 'Manajemen',         'role_label' => 'Manager'],
+            ['group' => 'Kantor & Manajemen', 'role' => 'manager',        'position' => 'Direktur',                  'department' => 'Manajemen',         'role_label' => 'Manager'],
+
             // Legacy & Backward-compatible mappings
             ['group' => 'Layanan Internet & Jaringan', 'role' => 'field-leader',     'position' => 'NOC / Monitoring Jaringan', 'department' => 'Teknis & Jaringan', 'role_label' => 'Leader Jaringan / NOC'],
             ['group' => 'Layanan Internet & Jaringan', 'role' => 'field-leader',     'position' => 'Koordinator Jaringan',       'department' => 'Teknis & Jaringan', 'role_label' => 'Leader Jaringan'],
@@ -42,16 +52,18 @@ class EmployeeSyncService
             ['group' => 'MStore GTWash', 'role' => 'finance',          'position' => 'Keuangan',                  'department' => 'Keuangan',          'role_label' => 'Finance / Admin Keuangan'],
             ['group' => 'MStore GTWash', 'role' => 'finance',          'position' => 'Administrasi Kantor',       'department' => 'Administrasi',      'role_label' => 'Finance / Admin Keuangan'],
             ['group' => 'MStore GTWash', 'role' => 'finance',          'position' => 'Administrasi',              'department' => 'Administrasi',      'role_label' => 'Finance / Admin Keuangan'],
-            ['group' => 'MStore GTWash', 'role' => 'supervisor',       'position' => 'Supervisor Operasional',    'department' => 'Operasional',       'role_label' => 'Supervisor Operasional'],
-            ['group' => 'MStore GTWash', 'role' => 'manager',          'position' => 'Manager',                   'department' => 'Administrasi',      'role_label' => 'Manager'],
-            ['group' => 'MStore GTWash', 'role' => 'manager',          'position' => 'HRD Manager',               'department' => 'Administrasi',      'role_label' => 'Manager'],
-            ['group' => 'MStore GTWash', 'role' => 'manager',          'position' => 'Direktur',                  'department' => 'Administrasi',      'role_label' => 'Manager'],
         ];
     }
 
     public static function groupedPositions(): array
     {
-        return [
+        $builtIn = [
+            'Kantor & Manajemen' => [
+                'Staff HRD',
+                'HRD Manager',
+                'Supervisor Operasional',
+                'Manager Operasional',
+            ],
             'Layanan Internet & Jaringan' => [
                 'Teknisi Lapangan',
                 'NOC / Monitoring',
@@ -66,20 +78,70 @@ class EmployeeSyncService
                 'Admin & Keuangan',
             ],
         ];
+
+        try {
+            $existingCustom = Employee::query()
+                ->whereNotNull('position')
+                ->where('position', '!=', '')
+                ->distinct()
+                ->pluck('position')
+                ->all();
+
+            $allStandard = [];
+            foreach ($builtIn as $items) {
+                foreach ($items as $item) {
+                    $allStandard[strtolower(trim($item))] = true;
+                }
+            }
+
+            $customList = [];
+            foreach ($existingCustom as $pos) {
+                $posTrim = trim($pos);
+                if ($posTrim !== '' && ! isset($allStandard[strtolower($posTrim)])) {
+                    $customList[] = $posTrim;
+                }
+            }
+
+            if (! empty($customList)) {
+                $builtIn['Jabatan Lainnya'] = array_values(array_unique($customList));
+            }
+        } catch (\Throwable $e) {}
+
+        return $builtIn;
     }
 
     public static function allPositions(): array
     {
-        return collect(self::positionRoleDepartmentMap())
+        $positions = collect(self::positionRoleDepartmentMap())
             ->pluck('position')
             ->unique()
             ->values()
             ->all();
+
+        try {
+            $existing = Employee::query()
+                ->whereNotNull('position')
+                ->where('position', '!=', '')
+                ->distinct()
+                ->pluck('position')
+                ->all();
+
+            foreach ($existing as $p) {
+                $pTrim = trim($p);
+                if ($pTrim !== '' && ! in_array($pTrim, $positions, true)) {
+                    $positions[] = $pTrim;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        return array_values(array_unique($positions));
     }
 
     public static function allDepartments(): array
     {
-        return [
+        $depts = [
+            'HRD',
+            'Manajemen',
             'Teknis & Jaringan',
             'Layanan Pelanggan',
             'Keuangan & Billing',
@@ -90,6 +152,24 @@ class EmployeeSyncService
             'Keuangan',
             'Administrasi',
         ];
+
+        try {
+            $existingDepts = Employee::query()
+                ->whereNotNull('department')
+                ->where('department', '!=', '')
+                ->distinct()
+                ->pluck('department')
+                ->all();
+
+            foreach ($existingDepts as $d) {
+                $dTrim = trim($d);
+                if ($dTrim !== '' && ! in_array($dTrim, $depts, true)) {
+                    $depts[] = $dTrim;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        return array_values(array_unique($depts));
     }
 
     public static function employeeRolesQuery(?int $includeRoleId = null)
@@ -139,6 +219,19 @@ class EmployeeSyncService
             }
         }
 
+        if (str_contains($posLower, 'hrd manager') || str_contains($posLower, 'direktur') || str_contains($posLower, 'manager')) {
+            return 'manager';
+        }
+        if (str_contains($posLower, 'hrd') || str_contains($posLower, 'personalia') || str_contains($posLower, 'supervisor') || str_contains($posLower, 'leader')) {
+            return 'supervisor';
+        }
+        if (str_contains($posLower, 'teknisi') || str_contains($posLower, 'technician')) {
+            return 'field-technician';
+        }
+        if (str_contains($posLower, 'kasir') || str_contains($posLower, 'cashier')) {
+            return 'atk-cashier';
+        }
+
         return null;
     }
 
@@ -152,6 +245,13 @@ class EmployeeSyncService
             if (strtolower($item['position']) === $posLower) {
                 return $item['department'];
             }
+        }
+
+        if (str_contains($posLower, 'hrd') || str_contains($posLower, 'personalia') || str_contains($posLower, 'human resource')) {
+            return 'HRD';
+        }
+        if (str_contains($posLower, 'manajer') || str_contains($posLower, 'manager') || str_contains($posLower, 'direktur')) {
+            return 'Manajemen';
         }
 
         return 'Operasional';

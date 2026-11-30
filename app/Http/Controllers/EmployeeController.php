@@ -750,6 +750,29 @@ class EmployeeController extends Controller implements HasMiddleware
 
     private function validateEmployee(Request $request, ?int $id = null): array
     {
+        // Dukung input jabatan kustom
+        if ($request->input('position') === '__custom__' || $request->filled('custom_position')) {
+            $customPos = trim((string) $request->input('custom_position'));
+            if ($customPos !== '') {
+                $request->merge(['position' => $customPos]);
+            }
+        }
+
+        // Dukung input departemen kustom atau auto derive dari position
+        if ($request->input('department') === '__custom__' || $request->filled('custom_department')) {
+            $customDept = trim((string) $request->input('custom_department'));
+            if ($customDept !== '') {
+                $request->merge(['department' => $customDept]);
+            }
+        }
+
+        if (! $request->filled('department') && $request->filled('position')) {
+            $derivedDept = app(\App\Services\EmployeeSyncService::class)->departmentFromPosition($request->input('position'));
+            if ($derivedDept) {
+                $request->merge(['department' => $derivedDept]);
+            }
+        }
+
         $userId = $id ? Employee::find($id)?->user_id : null;
 
         $rules = [
@@ -933,6 +956,7 @@ class EmployeeController extends Controller implements HasMiddleware
             'email' => $validated['email'],
             'username' => $username,
             'phone' => $validated['phone'],
+            'job_title' => $validated['position'] ?? null,
             'is_active' => true,
         ];
 
