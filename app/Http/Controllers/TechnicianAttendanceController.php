@@ -134,7 +134,7 @@ class TechnicianAttendanceController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:attendance.view', only: ['index', 'daily', 'exportExcel', 'payslip']),
-            new Middleware('permission:attendance.create', only: ['kiosk', 'kioskScan', 'pullDsBilling']),
+            new Middleware('permission:attendance.create', only: ['kiosk', 'kioskScan', 'pullDsBilling', 'dsBillingEmployees']),
             new Middleware('permission:attendance.edit', only: ['edit']),
             new Middleware('permission:attendance.delete', only: ['destroy', 'bulkDestroy']),
         ];
@@ -573,6 +573,22 @@ class TechnicianAttendanceController extends Controller implements HasMiddleware
     }
 
     /**
+     * Ambil daftar karyawan dari dsBilling untuk melengkapi pilihan di modal tarik presensi.
+     */
+    public function dsBillingEmployees(DsBillingAttendancePullService $pullService)
+    {
+        $user = Auth::user();
+        if (! $this->attendanceService->isAdminOrHrdManager($user)) {
+            abort(403, 'Unauthorized');
+        }
+
+        return response()->json([
+            'success' => true,
+            'employees' => $pullService->fetchDsBillingEmployees(),
+        ]);
+    }
+
+    /**
      * Tarik data absensi teknisi dari dsBilling (mstore.mstore.id) secara manual.
      */
     public function pullDsBilling(Request $request, DsBillingAttendancePullService $pullService)
@@ -582,17 +598,104 @@ class TechnicianAttendanceController extends Controller implements HasMiddleware
             abort(403, 'Unauthorized');
         }
 
-        $date = $request->input('date');
-        $startDate = $request->input('start_date');
-        $endDate = $request->input('end_date');
+        $validated = $request->validate([
+            'date' => ['nullable', 'date'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'employee_filter' => ['nullable', 'string', 'max:1000'],
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'redirect_to' => ['nullable', 'string', 'in:index,daily'],
+        ]);
 
-        $result = $pullService->pullFromDsBilling($date, $startDate, $endDate);
+        $date = $validated['date'] ?? null;
+        $startDate = $validated['start_date'] ?? null;
+        $endDate = $validated['end_date'] ?? null;
 
-        if ($result['success']) {
-            return back()->with('success', $result['message']);
+        if ($startDate || $endDate) {
+            $startDate = Carbon::parse($startDate ?: $endDate)->toDateString();
+            $endDate = Carbon::parse($endDate ?: $startDate)->toDateString();
+            if ($startDate > $endDate) {
+                [$startDate, $endDate] = [$endDate, $startDate];
+            }
+            $date = null;
+        } else {
+            $date = Carbon::parse($date ?: now()->toDateString())->toDateString();
+            $startDate = $date;
+            $endDate = $date;
         }
 
-        return back()->with('error', $result['message']);
+        // Resolusi filter karyawan (opsional)
+        $employeeFilter = null;
+        $redirectUserId = null;
+        $redirectSearch = null;
+        $rawFilter = trim((string) ($validated['employee_filter'] ?? ''));
+
+        if ($rawFilter === '' && ! empty($validated['user_id'])) {
+            $rawFilter = 'user:' . (int) $validated['user_id'];
+        }
+
+        if (str_starts_with($rawFilter, 'user:')) {
+            $targetUserId = (int) substr($rawFilter, 5);
+            $targetUser = User::with('employee')->find($targetUserId);
+            if ($targetUser) {
+                $displayName = $targetUser->employee?->full_name ?: $targetUser->name;
+                $employeeFilter = [
+                    'user_id' => $targetUser->id,
+                    'name' => $targetUser->name,
+                    'full_name' => $targetUser->employee?->full_name,
+                    'nik' => $targetUser->employee?->nik,
+                    'email' => $targetUser->email ?: $targetUser->employee?->email,
+                    'phone' => $targetUser->phone ?: $targetUser->employee?->phone,
+                    'display_name' => $displayName,
+                ];
+                $redirectUserId = $targetUser->id;
+                $redirectSearch = $displayName;
+            }
+        } elseif (str_starts_with($rawFilter, 'dsbilling:')) {
+            $encoded = substr($rawFilter, 10);
+            $decoded = json_decode((string) base64_decode($encoded, true), true);
+            if (is_array($decoded) && (! empty($decoded['name']) || ! empty($decoded['nik']))) {
+                $employeeFilter = [
+                    'dsbilling_name' => $decoded['name'] ?? null,
+                    'nik' => $decoded['nik'] ?? null,
+                    'email' => $decoded['email'] ?? null,
+                    'phone' => $decoded['phone'] ?? null,
+                    'display_name' => $decoded['name'] ?? ($decoded['nik'] ?? 'Karyawan dsBilling'),
+                ];
+                $redirectSearch = $decoded['name'] ?? null;
+            }
+        }
+
+        $result = $pullService->pullFromDsBilling($date, $startDate, $endDate, $employeeFilter);
+
+        if (! $result['success']) {
+            return back()->with('error', $result['message']);
+        }
+
+        if ($redirectUserId === null && count($result['synced_user_ids'] ?? []) === 1) {
+            $redirectUserId = $result['synced_user_ids'][0];
+        }
+
+        $flashType = ($result['synced_count'] ?? 0) > 0 ? 'success' : 'info';
+        $targetView = $validated['redirect_to'] ?? null;
+        if (! $targetView) {
+            $referer = (string) $request->headers->get('referer', '');
+            $targetView = str_contains($referer, '/attendance/daily') ? 'daily' : 'index';
+        }
+
+        if ($targetView === 'daily') {
+            return redirect()->route('attendance.daily', array_filter([
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'search' => $redirectSearch,
+            ]))->with($flashType, $result['message']);
+        }
+
+        return redirect()->route('attendance.index', array_filter([
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'user_id' => $redirectUserId,
+        ]))->with($flashType, $result['message']);
     }
 
     public function storeManual(StoreManualAttendanceRequest $request)

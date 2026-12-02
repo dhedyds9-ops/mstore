@@ -446,6 +446,7 @@ Route::get('/webhooks/payment/return', [\App\Http\Controllers\PaymentController:
     Route::get('attendance/excel', [TechnicianAttendanceController::class, 'exportExcel'])->name('attendance.excel');
     Route::post('attendance/recap-finance', [TechnicianAttendanceController::class, 'recapToFinance'])->name('attendance.recap_finance');
     Route::post('attendance/pull-dsbilling', [TechnicianAttendanceController::class, 'pullDsBilling'])->name('attendance.pull_dsbilling');
+    Route::get('attendance/dsbilling-employees', [TechnicianAttendanceController::class, 'dsBillingEmployees'])->name('attendance.dsbilling_employees');
     Route::post('attendance/manual', [TechnicianAttendanceController::class, 'storeManual'])->name('attendance.storeManual')->middleware('throttle:5,1');
     Route::put('attendance/manual/{attendance}', [TechnicianAttendanceController::class, 'updateManual'])->name('attendance.updateManual')->middleware('throttle:5,1');
     Route::delete('attendance/bulk-destroy', [TechnicianAttendanceController::class, 'bulkDestroy'])->name('attendance.bulkDestroy');

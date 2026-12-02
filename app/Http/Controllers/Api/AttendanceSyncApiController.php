@@ -91,15 +91,11 @@ class AttendanceSyncApiController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $cleanNik = ! empty($validated['nik']) ? trim((string) $validated['nik']) : null;
-        $cleanName = ! empty($validated['name']) ? trim((string) $validated['name']) : null;
-        $cleanEmail = ! empty($validated['email']) ? strtolower(trim((string) $validated['email'])) : null;
-        $cleanPhone = ! empty($validated['phone']) ? trim((string) $validated['phone']) : null;
-
         // 3. Simpan / Perbarui Presensi via DsBillingAttendancePullService
         $res = $pullService->saveAttendanceRecord($validated);
         $attendance = $res['attendance'];
         $user = $res['user'];
+        $workDate = $attendance->work_date?->format('Y-m-d') ?? $validated['work_date'];
 
         Log::info('Attendance synced from dsBilling to MStore successfully', [
             'user_id' => $user->id,

@@ -21,7 +21,11 @@
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             @if($isAdminOrHrd)
-                <button type="button" class="btn btn-outline-primary btn-sm" onclick="confirmPullDsBillingAttendance('{{ $startDate }}')">
+                @php
+                    $dailyStartStr = $startDate instanceof \Carbon\Carbon ? $startDate->toDateString() : (string) $startDate;
+                    $dailyEndStr = $endDate instanceof \Carbon\Carbon ? $endDate->toDateString() : (string) $endDate;
+                @endphp
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="confirmPullDsBillingAttendance('{{ $dailyStartStr }}', '{{ $dailyEndStr }}')">
                     <i class="fa-solid fa-cloud-arrow-down me-1"></i>{{ __('Tarik dsBilling') }}
                 </button>
             @endif
@@ -399,6 +403,14 @@
         @endif
     @endforeach
 @endforeach
+
+@if($isAdminOrHrd)
+    @include('technicians.attendance.partials.pull-dsbilling-modal', [
+        'redirectTo' => 'daily',
+        'defaultStartDate' => $startDate,
+        'defaultEndDate' => $endDate,
+    ])
+@endif
 @endsection
 
 @push('scripts')
