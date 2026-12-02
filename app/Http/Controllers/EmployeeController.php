@@ -182,21 +182,27 @@ class EmployeeController extends Controller implements HasMiddleware
         }
 
         $validated = $this->applyLinkedEmployee($validated);
-        $employee = Employee::create($validated);
+        $employee = ! empty($validated['role_id'])
+            ? Employee::withoutEvents(fn () => Employee::create($validated))
+            : Employee::create($validated);
 
         if ($employee->user_id) {
             $user = User::find($employee->user_id);
             if ($user) {
                 // Update user data to match employee data
-                $user->update([
+                $userUpdate = [
                     'name' => $validated['full_name'],
                     'email' => $validated['email'],
                     'phone' => $validated['phone'],
                     'avatar' => $validated['id_card_photo_path'] ?? $user->avatar,
-                ]);
+                ];
+                if (! empty($validated['role_id']) && ! $user->isSuperAdmin()) {
+                    $userUpdate['role_id'] = (int) $validated['role_id'];
+                }
+                $user->update($userUpdate);
 
-                // Sync Employee.position → User.role (reverse direction, if position matches a role)
-                $this->employeeSyncService->syncFromEmployee($employee->fresh());
+                // Sync Employee.position → User.role only when role_id was not explicitly chosen
+                $this->employeeSyncService->syncFromEmployee($employee->fresh(), ! empty($validated['role_id']));
 
                 // Then sync to ensure other fields are correct
                 $this->employeeSyncService->syncFromUser($user->load('role'));
@@ -278,7 +284,11 @@ class EmployeeController extends Controller implements HasMiddleware
         }
 
         $validated = $this->applyLinkedEmployee($validated);
-        $employee->update($validated);
+        if (! empty($validated['role_id'])) {
+            Employee::withoutEvents(fn () => $employee->update($validated));
+        } else {
+            $employee->update($validated);
+        }
 
         if ($employee->user_id) {
             $user = User::find($employee->user_id);
@@ -304,14 +314,14 @@ class EmployeeController extends Controller implements HasMiddleware
                     $userUpdate['password'] = Hash::make($inputPassword);
                 }
 
-                if (!empty($validated['role_id'])) {
+                if (! empty($validated['role_id']) && ! $user->isSuperAdmin()) {
                     $userUpdate['role_id'] = (int) $validated['role_id'];
                 }
 
                 $user->update($userUpdate);
 
-                // Sync Employee.position → User.role (reverse direction, 2-way sync)
-                $this->employeeSyncService->syncFromEmployee($employee->fresh());
+                // Sync Employee.position → User.role only when role_id was not explicitly chosen
+                $this->employeeSyncService->syncFromEmployee($employee->fresh(), ! empty($validated['role_id']));
 
                 // Then sync user → employee to ensure consistency
                 $this->employeeSyncService->syncFromUser($user->load('role'));

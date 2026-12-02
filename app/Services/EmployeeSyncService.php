@@ -502,14 +502,14 @@ class EmployeeSyncService
         };
     }
 
-    public function syncFromEmployee(Employee $employee): void
+    public function syncFromEmployee(Employee $employee, bool $respectExplicitRole = false): void
     {
-        if (empty($employee->user_id)) {
+        if ($respectExplicitRole || empty($employee->user_id)) {
             return;
         }
 
-        $user = User::query()->find($employee->user_id);
-        if (! $user) {
+        $user = User::query()->with('role')->find($employee->user_id);
+        if (! $user || $user->isSuperAdmin()) {
             return;
         }
 

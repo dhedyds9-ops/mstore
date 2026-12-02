@@ -287,24 +287,32 @@ class DsBillingAttendancePullService
         if (! $employee) {
             $employee = Employee::withTrashed()->where('user_id', $user->id)->first();
             if ($employee && $employee->trashed()) {
-                $employee->restore();
+                Employee::withoutEvents(fn () => $employee->restore());
             }
         }
 
         if (! $employee) {
             $safeNik = $this->resolveUniqueEmployeeNik($cleanNik);
-            $employee = Employee::create([
-                'nik' => $safeNik,
-                'full_name' => $user->name,
-                'position' => 'Teknisi Lapangan',
-                'department' => 'Teknis & Jaringan',
-                'employment_status' => 'Tetap',
-                'is_attendance_required' => true,
-                'join_date' => now(),
-                'email' => $user->email,
-                'phone' => $user->phone,
-                'user_id' => $user->id,
-            ]);
+            $user->loadMissing('role');
+            $position = trim((string) ($user->job_title ?? '')) ?: ($user->role?->label ?: 'Teknisi Lapangan');
+            $department = $user->role
+                ? app(\App\Services\EmployeeSyncService::class)->departmentFromRole($user->role->name)
+                : 'Teknis & Jaringan';
+
+            $employee = Employee::withoutEvents(function () use ($safeNik, $user, $position, $department) {
+                return Employee::create([
+                    'nik' => $safeNik,
+                    'full_name' => $user->name,
+                    'position' => $position,
+                    'department' => $department,
+                    'employment_status' => 'Tetap',
+                    'is_attendance_required' => ! $user->isSuperAdmin(),
+                    'join_date' => now(),
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'user_id' => $user->id,
+                ]);
+            });
         } else {
             if ($cleanNik && ! str_starts_with($cleanNik, 'AUTO-') && ($employee->nik !== $cleanNik || str_starts_with((string) $employee->nik, 'AUTO-'))) {
                 $nikTaken = Employee::withTrashed()
