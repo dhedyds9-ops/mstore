@@ -99,8 +99,8 @@ class WashReportController extends Controller implements HasMiddleware
             });
         if ($normalizedVehiclePlate !== '') {
             $dailyCaffeRevenueQuery->whereRaw(
-                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-                [$normalizedVehiclePlate]
+                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                ['%'.$normalizedVehiclePlate.'%']
             );
         }
         $dailyCaffeRevenue = (float) $dailyCaffeRevenueQuery->sum('i.subtotal');
@@ -116,8 +116,8 @@ class WashReportController extends Controller implements HasMiddleware
             });
         if ($normalizedVehiclePlate !== '') {
             $monthlyCaffeRevenueQuery->whereRaw(
-                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-                [$normalizedVehiclePlate]
+                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                ['%'.$normalizedVehiclePlate.'%']
             );
         }
         $monthlyCaffeRevenue = (float) $monthlyCaffeRevenueQuery->sum('i.subtotal');
@@ -182,8 +182,8 @@ class WashReportController extends Controller implements HasMiddleware
             ->orderByDesc('amount');
         if ($normalizedVehiclePlate !== '') {
             $dailyByServiceQuery->whereRaw(
-                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-                [$normalizedVehiclePlate]
+                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                ['%'.$normalizedVehiclePlate.'%']
             );
         }
         $dailyByService = $dailyByServiceQuery->get();
@@ -207,8 +207,8 @@ class WashReportController extends Controller implements HasMiddleware
             ->orderByDesc('amount');
         if ($normalizedVehiclePlate !== '') {
             $monthlyByServiceQuery->whereRaw(
-                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-                [$normalizedVehiclePlate]
+                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(t.vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                ['%'.$normalizedVehiclePlate.'%']
             );
         }
         $monthlyByService = $monthlyByServiceQuery->get();
@@ -247,8 +247,8 @@ class WashReportController extends Controller implements HasMiddleware
         if ($normalizedVehiclePlate !== '') {
             $dailyRewardRedemptionsQuery->whereHas('voucher', function ($query) use ($normalizedVehiclePlate) {
                 $query->whereRaw(
-                    "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-                    [$normalizedVehiclePlate]
+                    "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                    ['%'.$normalizedVehiclePlate.'%']
                 );
             });
         }
@@ -262,8 +262,8 @@ class WashReportController extends Controller implements HasMiddleware
         if ($normalizedVehiclePlate !== '') {
             $monthlyRewardRedemptionsQuery->whereHas('voucher', function ($query) use ($normalizedVehiclePlate) {
                 $query->whereRaw(
-                    "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-                    [$normalizedVehiclePlate]
+                    "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                    ['%'.$normalizedVehiclePlate.'%']
                 );
             });
         }
@@ -276,8 +276,8 @@ class WashReportController extends Controller implements HasMiddleware
             ->orderByDesc('lifetime_paid_count');
         if ($normalizedVehiclePlate !== '') {
             $loyaltyProgressRowsQuery->whereRaw(
-                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-                [$normalizedVehiclePlate]
+                "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                ['%'.$normalizedVehiclePlate.'%']
             );
         }
         $loyaltyProgressRows = $loyaltyProgressRowsQuery->limit(20)->get()->map(function (WashLoyaltyCounter $counter) {
@@ -362,8 +362,8 @@ class WashReportController extends Controller implements HasMiddleware
             return;
         }
         $query->whereRaw(
-            "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) = ?",
-            [$normalizedPlate]
+            "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(vehicle_plate, ''), ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+            ['%'.$normalizedPlate.'%']
         );
     }
 
@@ -444,12 +444,13 @@ class WashReportController extends Controller implements HasMiddleware
                 $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([]));
             }
             $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['Rincian Pemasukan Harian']));
-            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['Tanggal', 'Waktu', 'No Antri', 'No Trx', 'Kasir', 'Metode', 'Total']));
+            $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['Tanggal', 'Waktu', 'No Antri', 'No Plat', 'No Trx', 'Kasir', 'Metode', 'Total']));
             foreach ($data['dailyIncomeRows'] as $r) {
                 $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([
                     $r->created_at->format('Y-m-d'),
                     $r->created_at->format('H:i'),
                     $r->queue_number ?? '-',
+                    $r->vehicle_plate ?: '-',
                     $r->transaction_number,
                     $r->user->name ?? '-',
                     strtoupper($r->payment_method),

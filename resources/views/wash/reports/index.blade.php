@@ -727,15 +727,13 @@ body #page-content-wrapper .wash-reports-page > div.card,
                         <div class="col-auto"><label class="form-label mb-0">Sampai</label></div>
                         <div class="col-auto"><input type="date" name="end_date" value="{{ $endDate }}" class="form-control form-control-sm"></div>
                         <div class="col-auto">
-                            <select name="vehicle_plate" class="form-select form-select-sm">
-                                <option value="">Semua Plat</option>
+                            <input type="text" name="vehicle_plate" list="dailyPlateList" value="{{ $vehiclePlate ?? '' }}"
+                                   class="form-control form-control-sm" placeholder="Cari No Plat..." autocomplete="off">
+                            <datalist id="dailyPlateList">
                                 @foreach(($knownVehiclePlates ?? []) as $plateOption)
-                                    <option value="{{ $plateOption['plate'] }}" {{ ($vehiclePlate ?? '') === $plateOption['plate'] ? 'selected' : '' }}>
-                                        {{ $plateOption['plate'] }}
-                                        @if(!empty($plateOption['brand'])) - {{ $plateOption['brand'] }}@endif
-                                    </option>
+                                    <option value="{{ $plateOption['plate'] }}">{{ $plateOption['brand'] ?: 'Kendaraan' }}</option>
                                 @endforeach
-                            </select>
+                            </datalist>
                         </div>
                         <div class="col-auto">
                             <button type="submit" class="btn btn-primary btn-sm">
@@ -1001,13 +999,14 @@ body #page-content-wrapper .wash-reports-page > div.card,
                             <table class="table table-sm table-striped table-hover align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th style="width: 5%;">No</th>
-                                        <th style="width: 10%;">Tanggal</th>
-                                        <th style="width: 8%;">Waktu</th>
-                                        <th style="width: 8%;">Antri</th>
-                                        <th style="width: 15%;">No. Transaksi</th>
-                                        <th style="width: 14%;">Kasir</th>
-                                        <th style="width: 15%;">Metode</th>
+                                        <th style="width: 4%;">No</th>
+                                        <th style="width: 9%;">Tanggal</th>
+                                        <th style="width: 6%;">Waktu</th>
+                                        <th style="width: 6%;">Antri</th>
+                                        <th style="width: 12%;">No Plat</th>
+                                        <th style="width: 14%;">No. Transaksi</th>
+                                        <th style="width: 11%;">Kasir</th>
+                                        <th style="width: 13%;">Metode</th>
                                         <th class="text-end" style="width: 25%;">Nominal</th>
                                     </tr>
                                 </thead>
@@ -1025,6 +1024,7 @@ body #page-content-wrapper .wash-reports-page > div.card,
                                             {{ $r->queue_number ?? '-' }}
                                             @if($isBonusRow) <span class="badge bg-success ms-1"><i class="bi bi-gift"></i></span>@endif
                                         </td>
+                                        <td class="font-monospace small" data-label="No Plat">{{ $r->vehicle_plate ?: '-' }}</td>
                                         <td class="font-monospace small" data-label="No. Transaksi">{{ $r->transaction_number }}</td>
                                         <td data-label="Kasir">{{ $r->user->name ?? '-' }}</td>
                                         <td data-label="Metode">
@@ -1039,12 +1039,12 @@ body #page-content-wrapper .wash-reports-page > div.card,
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada data pemasukan</td></tr>
+                                    <tr><td colspan="9" class="text-center py-4 text-muted">Tidak ada data pemasukan</td></tr>
                                     @endforelse
                                 </tbody>
                                 <tfoot>
                                     <tr class="table-success fw-bold">
-                                        <td colspan="7" class="text-end">TOTAL PEMASUKAN &rarr;</td>
+                                        <td colspan="8" class="text-end">TOTAL PEMASUKAN &rarr;</td>
                                         <td class="text-end text-success">Rp {{ number_format($dailyIncome,0,',','.') }}</td>
                                     </tr>
                                 </tfoot>
@@ -1273,15 +1273,13 @@ body #page-content-wrapper .wash-reports-page > div.card,
                         <div class="col-auto"><label class="form-label mb-0">Bulan</label></div>
                         <div class="col-auto"><input type="month" name="month" value="{{ $month }}" class="form-control form-control-sm"></div>
                         <div class="col-auto">
-                            <select name="vehicle_plate" class="form-select form-select-sm">
-                                <option value="">Semua Plat</option>
+                            <input type="text" name="vehicle_plate" list="monthlyPlateList" value="{{ $vehiclePlate ?? '' }}"
+                                   class="form-control form-control-sm" placeholder="Cari No Plat..." autocomplete="off">
+                            <datalist id="monthlyPlateList">
                                 @foreach(($knownVehiclePlates ?? []) as $plateOption)
-                                    <option value="{{ $plateOption['plate'] }}" {{ ($vehiclePlate ?? '') === $plateOption['plate'] ? 'selected' : '' }}>
-                                        {{ $plateOption['plate'] }}
-                                        @if(!empty($plateOption['brand'])) - {{ $plateOption['brand'] }}@endif
-                                    </option>
+                                    <option value="{{ $plateOption['plate'] }}">{{ $plateOption['brand'] ?: 'Kendaraan' }}</option>
                                 @endforeach
-                            </select>
+                            </datalist>
                         </div>
                         <div class="col-auto">
                             <button type="submit" class="btn btn-primary btn-sm">
